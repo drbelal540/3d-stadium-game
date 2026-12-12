@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ملعب ثلاثي الأبعاد — بالكود فقط</title>
+<style>
+  :root{
+    --gold:#f6c96b; --ink:#0b1220; --line:rgba(255,255,255,.14);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#070d18;
+    font-family:"Segoe UI","Noto Naskh Arabic",Tahoma,Arial,sans-serif;color:#eef3fb}
+  #gl{position:fixed;inset:0;display:block}
+  .layer{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    pointer-events:none;padding:18px}
+  .panel{pointer-events:auto;background:rgba(9,16,29,.82);border:1px solid var(--line);
+    border-radius:22px;padding:22px 20px;max-width:520px;width:100%;
+    box-shadow:0 24px 60px rgba(0,0,0,.55);backdrop-filter:blur(9px);text-align:center}
+  .panel h1{margin:0 0 6px;font-size:clamp(22px,5vw,30px);letter-spacing:.2px}
+  .panel h1 span{color:var(--gold)}
+  .panel p{margin:8px 0 0;color:#b9c6dd;font-size:clamp(13px,3.4vw,15px);line-height:1.75}
+  .keys{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0 4px}
+  .key{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:10px;
+    padding:7px 11px;font-size:13px;color:#dbe5f5}
+  .key b{color:var(--gold)}
+  .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  button{font-family:inherit;font-size:16px;border-radius:14px;padding:13px 20px;border:1px solid var(--line);
+    background:rgba(255,255,255,.08);color:#eef3fb;cursor:pointer;transition:transform .12s ease,background .2s}
+  button:active{transform:scale(.97)}
+  button.primary{background:linear-gradient(180deg,#ffd98a,#e0a94a);color:#2a1c05;border:none;font-weight:700}
+  #hud{position:fixed;top:0;left:0;right:0;display:none;justify-content:space-between;
+    padding:14px 16px;pointer-events:none;font-variant-numeric:tabular-nums}
+  .stat{background:rgba(9,16,29,.62);border:1px solid var(--line);border-radius:14px;
+    padding:8px 13px;font-size:14px;color:#cfdaee}
+  .stat b{color:var(--gold);font-size:18px}
+  #touch{position:fixed;bottom:0;left:0;right:0;display:none;justify-content:center;gap:12px;
+    padding:0 14px 18px}
+  #touch button{width:76px;height:64px;font-size:24px;border-radius:18px;background:rgba(9,16,29,.66)}
+  #filmCards{position:fixed;inset:0;display:none;pointer-events:none}
+  .card{position:absolute;left:0;right:0;bottom:14%;text-align:center;opacity:0;
+    transition:opacity .9s ease;padding:0 20px}
+  .card h2{margin:0;font-size:clamp(24px,6vw,44px);text-shadow:0 6px 26px rgba(0,0,0,.8)}
+  .card p{margin:8px 0 0;font-size:clamp(14px,3.6vw,18px);color:#ffe6b8;text-shadow:0 4px 18px rgba(0,0,0,.8)}
+  #exitFilm{position:fixed;top:14px;left:14px;display:none;z-index:5}
+  #err{position:fixed;bottom:0;left:0;right:0;z-index:99;display:none;background:#3a0d0d;
+    color:#ffb4b4;font:13px/1.5 monospace;padding:8px 12px;max-height:40%;overflow:auto;direction:ltr;text-align:left}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="hud">
+  <div class="stat">النقاط <b id="hScore">0</b></div>
+  <div class="stat">المسافة <b id="hDist">0</b> م</div>
+  <div class="stat">أفضل <b id="hBest">0</b></div>
+</div>
+
+<div class="layer" id="menu" style="align-items:flex-start;padding-top:5vh">
+  <div class="panel">
+    <h1>ملعب <span>ثلاثي الأبعاد</span></h1>
+    <p>لعبة ومشهد سينمائي، مبنيين بالكود فقط — من غير أي صورة أو موديل جاهز.
+       كل حاجة بتتشكّل رياضياً وقت التشغيل.</p>
+    <div class="keys">
+      <div class="key"><b>◀ ▶</b> تغيير الحارة</div>
+      <div class="key"><b>▲ / مسافة</b> نطة</div>
+      <div class="key"><b>Esc</b> القائمة</div>
+    </div>
+    <p>على الموبايل: اضغط على أزرار الأسهم تحت، أو اسحب يمين/شمال، واسحب لفوق للنطة.</p>
+    <div class="btns">
+      <button class="primary" id="btnPlay">ابدأ اللعب</button>
+      <button id="btnFilm">شاهد الفيلم</button>
+    </div>
+  </div>
+</div>
+
+<div class="layer" id="over" style="display:none">
+  <div class="panel">
+    <h1>انتهت <span>الجولة</span></h1>
+    <p id="overLine">وصلت لـ 0 متر وجمعت 0 بلورة.</p>
+    <p id="overBest" style="color:#f6c96b"></p>
+    <div class="btns">
+      <button class="primary" id="btnAgain">العب تاني</button>
+      <button id="btnHome">القائمة</button>
+    </div>
+  </div>
+</div>
+
+<div id="filmCards">
+  <div class="card" id="card1"><h2>كل حاجة بتشوفها كود</h2><p>من غير صورة واحدة ولا موديل جاهز</p></div>
+  <div class="card" id="card2"><h2>كوكب كامل بالمعادلات</h2><p>الأرض والسماء والأقمار — مفيش فيها ولا صورة</p></div>
+  <div class="card" id="card3"><h2>ونفس الكود بيبقى لعبة</h2><p>ارجع واضغط «ابدأ اللعب» وجرّب بنفسك</p></div>
+</div>
+<button id="exitFilm">رجوع</button>
+<div id="err"></div>
+
+<script>
+window.__errs=[];
+window.onerror=function(m,s,l,c,e){
+  window.__errs.push(m+" @"+(s||"").split("/").pop()+":"+l);
+  var d=document.getElementById('err'); d.style.display='block';
+  d.textContent=window.__errs.slice(-4).join("\n");
+};
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+/* ============================================================
+   ملعب ثلاثي الأبعاد — كل شيء مبني بالكود (Three.js)
+   ============================================================ */
+(function () {
+  'use strict';
+
+  const canvas = document.getElementById('gl');
+  const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.22;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const lin = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+
+  /* ---------- تدرّج السماء (شيدر بسيط) ---------- */
+  function skySphere(topHex, midHex, botHex) {
+    const geo = new THREE.SphereGeometry(600, 32, 20);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { cTop: { value: lin(topHex) }, cMid: { value: lin(midHex) }, cBot: { value: lin(botHex) } },
+      vertexShader: 'varying float vH; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vH = normalize(wp.xyz).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'uniform vec3 cTop; uniform vec3 cMid; uniform vec3 cBot; varying float vH; void main(){ float h = clamp(vH,-1.0,1.0); vec3 c = h > 0.0 ? mix(cMid, cTop, pow(h,0.55)) : mix(cMid, cBot, pow(-h,0.42)); gl_FragColor = vec4(c,1.0); }',
+      side: THREE.BackSide, depthWrite: false, fog: false
+    });
+    return new THREE.Mesh(geo, mat);
+  }
+
+  /* ---------- شخصية بشرية من صناديق ---------- */
+  function limb(w, h, d, color) {
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshStandardMaterial({ color: color, roughness: 0.72, metalness: 0.05 }));
+    m.position.y = -h / 2;
+    m.castShadow = true;
+    g.add(m);
+    return g;
+  }
+
+  function makeFigure(opt) {
+    const suit = opt.suit, skin = opt.skin, helmet = opt.helmet;
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: suit, roughness: 0.68, metalness: 0.06 });
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.82, 0.34), bodyMat);
+    torso.position.y = 1.2; torso.castShadow = true; g.add(torso);
+
+    const hips = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.22, 0.32), bodyMat);
+    hips.position.y = 0.76; hips.castShadow = true; g.add(hips);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.235, 20, 14),
+      new THREE.MeshStandardMaterial({ color: skin, roughness: 0.55 }));
+    head.position.y = 1.82; head.castShadow = true; g.add(head);
+
+    if (helmet) {
+      const helm = new THREE.Mesh(new THREE.SphereGeometry(0.33, 24, 18),
+        new THREE.MeshStandardMaterial({ color: 0xdfe9f5, roughness: 0.18, metalness: 0.1, transparent: true, opacity: 0.42 }));
+      helm.position.y = 1.82; g.add(helm);
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.055, 10, 22),
+        new THREE.MeshStandardMaterial({ color: 0x9aa7b8, roughness: 0.4, metalness: 0.5 }));
+      collar.position.y = 1.58; collar.rotation.x = Math.PI / 2; g.add(collar);
+      const lamp = new THREE.PointLight(0xffd9a0, 2.2, 6, 2);
+      lamp.position.set(0.28, 1.86, 0.2); g.add(lamp);
+    }
+
+    const armL = limb(0.15, 0.62, 0.15, suit); armL.position.set(0.4, 1.56, 0); g.add(armL);
+    const armR = limb(0.15, 0.62, 0.15, suit); armR.position.set(-0.4, 1.56, 0); g.add(armR);
+    const legL = limb(0.19, 0.76, 0.19, opt.legs || suit); legL.position.set(0.16, 0.76, 0); g.add(legL);
+    const legR = limb(0.19, 0.76, 0.19, opt.legs || suit); legR.position.set(-0.16, 0.76, 0); g.add(legR);
+
+    g.userData = { armL: armL, armR: armR, legL: legL, legR: legR, torso: torso };
+    return g;
+  }
+
+  function poseFigure(g, phase, amount) {
+    const u = g.userData;
+    const s = Math.sin(phase) * amount;
+    u.legL.rotation.x = s; u.legR.rotation.x = -s;
+    u.armL.rotation.x = -s * 0.85; u.armR.rotation.x = s * 0.85;
+    u.torso.rotation.z = Math.sin(phase * 0.5) * 0.03 * amount;
+  }
+
+
+  function glowSprite() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g2 = c.getContext('2d');
+    const grd = g2.createRadialGradient(128, 128, 0, 128, 128, 128);
+    grd.addColorStop(0, 'rgba(255,245,220,0.95)');
+    grd.addColorStop(0.18, 'rgba(255,210,150,0.55)');
+    grd.addColorStop(0.45, 'rgba(255,180,120,0.18)');
+    grd.addColorStop(1, 'rgba(255,170,110,0)');
+    g2.fillStyle = grd; g2.fillRect(0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+    }));
+    return spr;
+  }
+
+  /* ============================================================
+     العالم الأول: الملعب + اللعبة
+     ============================================================ */
+  const LANE_X = [-2.4, 0, 2.4];
+  const TRACK_LEN = 420;
+
+  const A = {
+    scene: new THREE.Scene(),
+    camera: new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 900),
+    player: null, obstacles: [], crystals: [], dashes: null, dust: null, crowd: null,
+    sunLight: null, time: 0
+  };
+  A.scene.fog = new THREE.Fog(0xe0b389, 90, 380);
+
+  function buildStadium() {
+    const S = A.scene;
+    S.add(skySphere(0x5d88c9, 0xcfe0f5, 0xffb877));
+
+    const hemi = new THREE.HemisphereLight(0xc3d8ff, 0x6a4326, 1.15);
+    S.add(hemi);
+    const sun = new THREE.DirectionalLight(0xffc78a, 3.1);
+    sun.position.set(-62, 52, -170);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.left = -18; sun.shadow.camera.right = 18;
+    sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
+    sun.shadow.camera.near = 1; sun.shadow.camera.far = 220;
+    S.add(sun); A.sunLight = sun;
+
+    const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(16, 28, 18),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0, fog: false }));
+    sunDisc.position.set(-58, 26, -330); S.add(sunDisc);
+    const glow = glowSprite();
+    glow.position.copy(sunDisc.position);
+    glow.scale.set(150, 150, 1);
+    S.add(glow);
+
+    // العشب
+    const grass = new THREE.Mesh(new THREE.PlaneGeometry(240, TRACK_LEN + 120, 1, 1),
+      new THREE.MeshStandardMaterial({ color: 0x2f7a45, roughness: 1 }));
+    grass.rotation.x = -Math.PI / 2; grass.position.set(0, -0.02, -TRACK_LEN / 2 + 30);
+    grass.receiveShadow = true; S.add(grass);
+
+    // المضمار
+    const track = new THREE.Mesh(new THREE.PlaneGeometry(8.4, TRACK_LEN, 1, 1),
+      new THREE.MeshStandardMaterial({ color: 0xc4573a, roughness: 0.92 }));
+    track.rotation.x = -Math.PI / 2; track.position.set(0, 0.01, -TRACK_LEN / 2 + 30);
+    track.receiveShadow = true; S.add(track);
+
+    // خطوط الحارات (تُحرَّك كمّياً لتعطي إحساس السرعة)
+    const dashGeo = new THREE.BoxGeometry(0.14, 0.02, 2.6);
+    const dashMat = new THREE.MeshStandardMaterial({ color: 0xf3f0e6, roughness: 0.6 });
+    const perLine = Math.ceil(TRACK_LEN / 6) + 2;
+    const lines = [-3.95, -1.2, 1.2, 3.95];
+    const dashes = new THREE.InstancedMesh(dashGeo, dashMat, perLine * lines.length);
+    const m4 = new THREE.Matrix4();
+    let di = 0;
+    for (let li = 0; li < lines.length; li++) {
+      for (let i = 0; i < perLine; i++) {
+        m4.makeTranslation(lines[li], 0.03, 10 - i * 6);
+        dashes.setMatrixAt(di++, m4);
+      }
+    }
+    dashes.instanceMatrix.needsUpdate = true;
+    S.add(dashes); A.dashes = dashes;
+
+    // مدرجات متدرّجة + لوحات إعلانية
+    const standMat = new THREE.MeshStandardMaterial({ color: 0x54678a, roughness: 0.92 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x1a2536, roughness: 0.85 });
+    const boardMat = new THREE.MeshStandardMaterial({ color: 0x123047, roughness: 0.45, metalness: 0.25 });
+    const TIERS = 6;
+    for (const side of [-1, 1]) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.5, TRACK_LEN), wallMat);
+      wall.position.set(side * 8.8, 0.75, -TRACK_LEN / 2 + 30);
+      wall.castShadow = true; wall.receiveShadow = true; S.add(wall);
+
+      const boards = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.85, TRACK_LEN), boardMat);
+      boards.position.set(side * 8.5, 0.58, -TRACK_LEN / 2 + 30); S.add(boards);
+
+      for (let r = 0; r < TIERS; r++) {
+        const h = 1.5 + r * 0.95;
+        const tier = new THREE.Mesh(new THREE.BoxGeometry(2.1, h, TRACK_LEN), standMat);
+        tier.position.set(side * (10.4 + r * 1.95), h / 2, -TRACK_LEN / 2 + 30);
+        tier.castShadow = true; tier.receiveShadow = true; S.add(tier);
+      }
+    }
+    A.TIERS = TIERS;
+
+    // أعمدة الكشافات
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x44536a, roughness: 0.6, metalness: 0.4 });
+    const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff2c4, emissive: 0xffe08a, emissiveIntensity: 2.4, roughness: 0.3 });
+    for (let i = 0; i < 4; i++) {
+      const z = 10 - i * 110;
+      for (const side of [-1, 1]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 16, 8), poleMat);
+        pole.position.set(side * 9.9, 8, z); S.add(pole);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.7, 0.5), lampMat);
+        head.position.set(side * 9.9, 16.2, z); S.add(head);
+      }
+    }
+    const flood = new THREE.PointLight(0xfff0c0, 1.1, 120, 2);
+    flood.position.set(0, 16, -40); S.add(flood);
+    const fill = new THREE.DirectionalLight(0xbcd2ff, 0.65);
+    fill.position.set(6, 14, 60); S.add(fill);
+
+    // الحشد: مكعبات ملوّنة على المدرجات
+    const crowdGeo = new THREE.BoxGeometry(0.42, 0.52, 0.42);
+    const crowdMat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+    const rows = A.TIERS, perRow = Math.ceil(TRACK_LEN / 1.9);
+    const count = rows * perRow * 2;
+    const crowd = new THREE.InstancedMesh(crowdGeo, crowdMat, count);
+    const palette = [0xffe0a3, 0xe8f0ff, 0x8fe0cf, 0xff8f5e, 0xc0b0ff, 0xffffff, 0xffd166, 0x9ec5ff];
+    const col = new THREE.Color();
+    let ci = 0;
+    for (const side of [-1, 1]) {
+      for (let r = 0; r < rows; r++) {
+        const h = 1.5 + r * 0.95;
+        for (let i = 0; i < perRow; i++) {
+          const z = 12 - i * 1.9 - (Math.random() * 0.6);
+          const x = side * (10.4 + r * 1.95) + (Math.random() - 0.5) * 1.1;
+          const y = h + 0.26;
+          m4.makeTranslation(x, y, z);
+          crowd.setMatrixAt(ci, m4);
+          col.set(palette[(Math.random() * palette.length) | 0]);
+          crowd.setColorAt(ci, col);
+          ci++;
+        }
+      }
+    }
+    crowd.instanceMatrix.needsUpdate = true;
+    if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
+    S.add(crowd); A.crowd = crowd;
+
+    // غبار/جزيئات في الهواء
+    const pGeo = new THREE.BufferGeometry();
+    const N = 700, pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 30;
+      pos[i * 3 + 1] = Math.random() * 12;
+      pos[i * 3 + 2] = 15 - Math.random() * 160;
+    }
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pMat = new THREE.PointsMaterial({ color: 0xffe3b0, size: 0.07, transparent: true, opacity: 0.32, depthWrite: false });
+    A.dust = new THREE.Points(pGeo, pMat);
+    S.add(A.dust);
+
+    // اللاعب
+    A.player = makeFigure({ suit: 0xf2f6ff, skin: 0xd8a374, helmet: false, legs: 0x1c3a63 });
+    A.player.position.set(0, 0, 0);
+    S.add(A.player);
+  }
+
+  /* ---------- عقبات وبلورات ---------- */
+  const GEO = {
+    hurdlePost: new THREE.BoxGeometry(0.12, 0.95, 0.12),
+    hurdleBar: new THREE.BoxGeometry(2.0, 0.18, 0.14),
+    wall: new THREE.BoxGeometry(2.0, 2.3, 0.4),
+    crystal: new THREE.OctahedronGeometry(0.34, 0)
+  };
+  const MAT = {
+    post: new THREE.MeshStandardMaterial({ color: 0xf4f1e6, roughness: 0.5 }),
+    bar: new THREE.MeshStandardMaterial({ color: 0xff8a3d, emissive: 0x8a3200, emissiveIntensity: 0.5, roughness: 0.4 }),
+    wall: new THREE.MeshStandardMaterial({ color: 0x8f1d2c, emissive: 0x3a0810, emissiveIntensity: 0.6, roughness: 0.55 }),
+    crystal: new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffa000, emissiveIntensity: 1.5, roughness: 0.25, metalness: 0.3 })
+  };
+
+  function spawnHurdle(lane, z) {
+    const g = new THREE.Group();
+    const l = new THREE.Mesh(GEO.hurdlePost, MAT.post); l.position.set(0.85, 0.48, 0); l.castShadow = true; g.add(l);
+    const r = new THREE.Mesh(GEO.hurdlePost, MAT.post); r.position.set(-0.85, 0.48, 0); r.castShadow = true; g.add(r);
+    const bar = new THREE.Mesh(GEO.hurdleBar, MAT.bar); bar.position.set(0, 0.9, 0); bar.castShadow = true; g.add(bar);
+    g.position.set(LANE_X[lane], 0, z);
+    g.userData = { lane: lane, kind: 'hurdle', h: 0.95 };
+    A.scene.add(g); A.obstacles.push(g);
+  }
+
+  function spawnWall(lane, z) {
+    const m = new THREE.Mesh(GEO.wall, MAT.wall);
+    m.position.set(LANE_X[lane], 1.15, z); m.castShadow = true;
+    m.userData = { lane: lane, kind: 'wall', h: 2.3 };
+    A.scene.add(m); A.obstacles.push(m);
+  }
+
+  function spawnCrystal(lane, z) {
+    const m = new THREE.Mesh(GEO.crystal, MAT.crystal);
+    m.position.set(LANE_X[lane], 1.15, z); m.castShadow = true;
+    m.userData = { lane: lane, alive: true };
+    A.scene.add(m); A.crystals.push(m);
+  }
+
+  window.__A = A; window.__spawn = { hurdle: spawnHurdle, wall: spawnWall, crystal: spawnCrystal };
+
+  /* ============================================================
+     منطق اللعبة
+     ============================================================ */
+  const el = {
+    menu: document.getElementById('menu'),
+    over: document.getElementById('over'),
+    hud: document.getElementById('hud'),
+    hScore: document.getElementById('hScore'),
+    hDist: document.getElementById('hDist'),
+    hBest: document.getElementById('hBest'),
+    overLine: document.getElementById('overLine'),
+    overBest: document.getElementById('overBest'),
+    filmCards: document.getElementById('filmCards'),
+    card1: document.getElementById('card1'),
+    card2: document.getElementById('card2'),
+    card3: document.getElementById('card3'),
+    exitFilm: document.getElementById('exitFilm')
+  };
+
+  const G = {
+    state: 'menu', dist: 0, speed: 12, crystals: 0, best: 0, nextRow: 16,
+    lane: 1, jumpY: 0, vy: 0, phase: 0, film: 0, active: 'A'
+  };
+  try { G.best = parseInt(localStorage.getItem('belal3d_best') || '0', 10) || 0; } catch (e) { G.best = 0; }
+  el.hBest.textContent = G.best;
+
+  function clearWorld() {
+    for (const o of A.obstacles) A.scene.remove(o);
+    for (const c of A.crystals) A.scene.remove(c);
+    A.obstacles.length = 0; A.crystals.length = 0;
+  }
+
+  function resetGame() {
+    clearWorld();
+    G.dist = 0; G.speed = 12; G.crystals = 0; G.nextRow = 16;
+    G.lane = 1; G.jumpY = 0; G.vy = 0; G.phase = 0;
+    A.player.position.set(0, 0, 0);
+    A.dashes.position.z = 0;
+    el.hScore.textContent = '0'; el.hDist.textContent = '0';
+  }
+
+  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+
+  function spawnRow() {
+    const lanes = shuffle([0, 1, 2]);
+    const blocked = Math.random() < 0.42 ? 2 : 1;
+    const z = -175;
+    for (let i = 0; i < blocked; i++) {
+      if (Math.random() < 0.58) spawnHurdle(lanes[i], z);
+      else spawnWall(lanes[i], z);
+    }
+    const free = lanes[2];
+    if (Math.random() < 0.55) spawnCrystal(free, z);
+    else if (Math.random() < 0.25) spawnCrystal(lanes[0], z);
+  }
+
+  function moveLane(dir) {
+    if (G.state !== 'play') return;
+    const n = Math.max(0, Math.min(2, G.lane + dir));
+    if (n !== G.lane) G.lane = n;
+  }
+
+  function jump() {
+    if (G.state !== 'play') return;
+    if (G.jumpY <= 0.001) { G.vy = 7.4; G.jumpY = 0.001; }
+  }
+
+  function gameOver() {
+    G.state = 'over';
+    const score = Math.floor(G.dist) + G.crystals * 10;
+    if (score > G.best) {
+      G.best = score;
+      try { localStorage.setItem('belal3d_best', String(G.best)); } catch (e) { }
+      el.overBest.textContent = 'رقم قياسي جديد! أفضل نتيجة: ' + G.best;
+    } else {
+      el.overBest.textContent = 'أفضل نتيجة: ' + G.best;
+    }
+    el.hBest.textContent = G.best;
+    el.overLine.textContent = 'وصلت لـ ' + Math.floor(G.dist) + ' متر وجمعت ' + G.crystals + ' بلورة.';
+    el.over.style.display = 'flex';
+    el.hud.style.display = 'none';
+  }
+
+  function updateGame(dt) {
+    G.dist += G.speed * dt;
+    G.speed = Math.min(34, 12 + G.dist * 0.022);
+    while (G.dist > G.nextRow) { spawnRow(); G.nextRow += 17 + Math.random() * 9; }
+
+    // حركة اللاعب
+    const targetX = LANE_X[G.lane];
+    A.player.position.x += (targetX - A.player.position.x) * Math.min(1, dt * 11);
+    if (G.jumpY > 0 || G.vy > 0) {
+      G.vy -= 26 * dt;
+      G.jumpY += G.vy * dt;
+      if (G.jumpY <= 0) { G.jumpY = 0; G.vy = 0; }
+    }
+    A.player.position.y = G.jumpY;
+    G.phase += dt * (7 + G.speed * 0.28);
+    poseFigure(A.player, G.phase, 0.95);
+    A.player.position.z = 0;
+
+    // العقبات
+    for (let i = A.obstacles.length - 1; i >= 0; i--) {
+      const o = A.obstacles[i];
+      o.position.z += G.speed * dt;
+      if (o.position.z > 14) { A.scene.remove(o); A.obstacles.splice(i, 1); continue; }
+      if (Math.abs(o.position.z) < 0.9 && o.userData.lane === G.lane) {
+        if (o.userData.kind === 'hurdle' && G.jumpY > 0.55) continue;
+        gameOver();
+        return;
+      }
+    }
+
+    // البلورات
+    for (let i = A.crystals.length - 1; i >= 0; i--) {
+      const c = A.crystals[i];
+      c.position.z += G.speed * dt;
+      c.rotation.y += dt * 3.2; c.rotation.x += dt * 1.4;
+      if (c.position.z > 14) { A.scene.remove(c); A.crystals.splice(i, 1); continue; }
+      if (Math.abs(c.position.z) < 1.0 && c.userData.lane === G.lane && Math.abs(G.jumpY - 0.6) < 1.6) {
+        A.scene.remove(c); A.crystals.splice(i, 1);
+        G.crystals++;
+      }
+    }
+
+    // الكاميرا
+    const cam = A.camera;
+    cam.fov += ((60 + (G.speed - 12) * 0.55) - cam.fov) * Math.min(1, dt * 2);
+    cam.updateProjectionMatrix();
+    cam.position.x += ((A.player.position.x * 0.38) - cam.position.x) * Math.min(1, dt * 5);
+    cam.position.y = 3.05 + Math.sin(G.phase * 2) * 0.035 + G.jumpY * 0.25;
+    cam.position.z = 6.4;
+    cam.lookAt(A.player.position.x * 0.25, 1.45 + G.jumpY * 0.55, -9);
+
+    // خطوط المضمار والغبار
+    A.dashes.position.z = G.dist % 6;
+    if (A.dust) A.dust.rotation.y = Math.sin(G.dist * 0.01) * 0.02;
+
+    el.hScore.textContent = Math.floor(G.dist) + G.crystals * 10;
+    el.hDist.textContent = Math.floor(G.dist);
+  }
+
+  function updateIdle(dt) {
+    G.phase += dt * 2.4;
+    poseFigure(A.player, G.phase, 0.35);
+    const t = performance.now() * 0.00013;
+    const cam = A.camera;
+    cam.fov += (58 - cam.fov) * Math.min(1, dt * 2); cam.updateProjectionMatrix();
+    cam.position.set(Math.sin(t) * 3.6, 3.2 + Math.sin(t * 1.3) * 0.4, 7.6 + Math.cos(t) * 1.1);
+    cam.lookAt(Math.sin(t) * 1.4, 2.15, -40);
+  }
+
+  /* ============================================================
+     العالم الثاني: كوكب غريب + رائد فضاء (المشهد السينمائي)
+     ============================================================ */
+  const B = {
+    scene: new THREE.Scene(),
+    camera: new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 2000),
+    posCurve: null, tgtCurve: null, astronaut: null, dust: null, time: 0, DUR: 34
+  };
+  B.scene.fog = new THREE.FogExp2(0x3a1f42, 0.011);
+
+
+  function makeAstronaut() {
+    const g = new THREE.Group();
+    const white = new THREE.MeshStandardMaterial({ color: 0xf4f7fc, roughness: 0.55, metalness: 0.05 });
+    const grey = new THREE.MeshStandardMaterial({ color: 0x9fb0c6, roughness: 0.5, metalness: 0.35 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2a3a55, roughness: 0.6, metalness: 0.2 });
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.8, 0.4), white);
+    torso.position.y = 1.22; torso.castShadow = true; g.add(torso);
+
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.6, 0.24), grey);
+    pack.position.set(0, 1.3, -0.3); pack.castShadow = true; g.add(pack);
+
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.04),
+      new THREE.MeshStandardMaterial({ color: 0x1b3550, emissive: 0x2b7fbf, emissiveIntensity: 1.4, roughness: 0.4 }));
+    panel.position.set(0, 1.32, 0.21); g.add(panel);
+
+    const hips = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.22, 0.36), white);
+    hips.position.y = 0.78; hips.castShadow = true; g.add(hips);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), dark);
+    head.position.y = 1.82; g.add(head);
+
+    const visor = new THREE.Mesh(new THREE.SphereGeometry(0.235, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      new THREE.MeshStandardMaterial({ color: 0x18324f, roughness: 0.12, metalness: 0.85 }));
+    visor.position.set(0, 1.83, 0.03); visor.rotation.x = 0.15; g.add(visor);
+
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 18),
+      new THREE.MeshStandardMaterial({ color: 0xdce9ff, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.22 }));
+    dome.position.y = 1.83; g.add(dome);
+
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.05, 10, 24), grey);
+    collar.position.y = 1.6; collar.rotation.x = Math.PI / 2; g.add(collar);
+
+    const lamp = new THREE.PointLight(0xffd9a0, 2.4, 7, 2);
+    lamp.position.set(0.3, 1.86, 0.26); g.add(lamp);
+
+    const armL = limb(0.16, 0.62, 0.16, 0xf4f7fc); armL.position.set(0.42, 1.56, 0); g.add(armL);
+    const armR = limb(0.16, 0.62, 0.16, 0xf4f7fc); armR.position.set(-0.42, 1.56, 0); g.add(armR);
+    const legL = limb(0.2, 0.76, 0.2, 0xe8eef8); legL.position.set(0.16, 0.76, 0); g.add(legL);
+    const legR = limb(0.2, 0.76, 0.2, 0xe8eef8); legR.position.set(-0.16, 0.76, 0); g.add(legR);
+
+    g.userData = { armL: armL, armR: armR, legL: legL, legR: legR, torso: torso };
+    return g;
+  }
+
+  function terrainHeight(x, z) {
+    return Math.sin(x * 0.045) * Math.cos(z * 0.038) * 5.5
+      + Math.sin(x * 0.11 + z * 0.09) * 2.1
+      + Math.cos(z * 0.17) * 1.2
+      + Math.sin(x * 0.31) * 0.45;
+  }
+
+  function buildAlien() {
+    const S = B.scene;
+    S.add(skySphere(0x06020f, 0x2b1140, 0xd2623a));
+
+    // نجوم
+    const starGeo = new THREE.BufferGeometry();
+    const SN = 1500, sp = new Float32Array(SN * 3);
+    for (let i = 0; i < SN; i++) {
+      const r = 700 + Math.random() * 300;
+      const th = Math.random() * Math.PI * 2;
+      const ph = Math.acos(Math.random() * 0.95);
+      sp[i * 3] = Math.sin(ph) * Math.cos(th) * r;
+      sp[i * 3 + 1] = Math.abs(Math.cos(ph)) * r;
+      sp[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * r;
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+    S.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xdfe8ff, size: 2.4, sizeAttenuation: false, fog: false })));
+
+    // كوكب بحلقة
+    const planet = new THREE.Mesh(new THREE.SphereGeometry(78, 48, 32),
+      new THREE.MeshStandardMaterial({ color: 0x7b5a9e, emissive: 0x241035, emissiveIntensity: 1.0, roughness: 0.85 }));
+    planet.position.set(-165, 82, -400); S.add(planet);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(100, 165, 96),
+      new THREE.MeshBasicMaterial({ color: 0xe8c9a0, transparent: true, opacity: 0.42, side: THREE.DoubleSide, fog: false }));
+    ring.position.copy(planet.position); ring.rotation.set(Math.PI / 2.35, 0.35, 0.2); S.add(ring);
+
+    // قمران
+    const moon1 = new THREE.Mesh(new THREE.SphereGeometry(11, 24, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffd9b0, fog: false }));
+    moon1.position.set(150, 90, -380); S.add(moon1);
+    const moon2 = new THREE.Mesh(new THREE.SphereGeometry(5, 20, 14),
+      new THREE.MeshBasicMaterial({ color: 0xa9c6ff, fog: false }));
+    moon2.position.set(-60, 60, -240); S.add(moon2);
+
+    // إضاءة
+    S.add(new THREE.HemisphereLight(0x9c86ff, 0x2a1020, 0.7));
+    const key = new THREE.DirectionalLight(0xffe2c4, 2.3);
+    key.position.set(40, 34, 26); key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.left = -14; key.shadow.camera.right = 14;
+    key.shadow.camera.top = 14; key.shadow.camera.bottom = -14;
+    key.shadow.camera.far = 120;
+    key.shadow.bias = -0.0012;
+    key.shadow.normalBias = 0.12; S.add(key);
+    const rim = new THREE.DirectionalLight(0x7fa8ff, 1.7);
+    rim.position.set(-45, 22, -55); S.add(rim);
+
+    // الأرض
+    const tGeo = new THREE.PlaneGeometry(520, 520, 170, 170);
+    const pos = tGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i);
+      pos.setZ(i, terrainHeight(x, y));
+    }
+    tGeo.computeVertexNormals();
+    const terrain = new THREE.Mesh(tGeo, new THREE.MeshStandardMaterial({
+      color: 0x93506a, roughness: 0.95, flatShading: true, metalness: 0.04
+    }));
+    terrain.rotation.x = -Math.PI / 2;
+    S.add(terrain);
+
+    // صخور
+    const rockGeo = new THREE.IcosahedronGeometry(1, 0);
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x6d3a52, roughness: 0.95, flatShading: true });
+    for (let i = 0; i < 46; i++) {
+      const x = (Math.random() - 0.5) * 150;
+      const z = (Math.random() - 0.5) * 150;
+      if (Math.hypot(x, z) < 6) continue;
+      const s = 0.4 + Math.random() * 2.4;
+      const r = new THREE.Mesh(rockGeo, rockMat);
+      r.position.set(x, terrainHeight(x, z) + s * 0.4, z);
+      r.scale.set(s, s * (0.6 + Math.random() * 0.7), s);
+      r.rotation.set(Math.random(), Math.random(), Math.random());
+      r.castShadow = true; r.receiveShadow = true;
+      S.add(r);
+    }
+
+    // رائد الفضاء
+    B.astronaut = makeAstronaut();
+    B.astronaut.position.set(0, terrainHeight(0, 0), 0);
+    B.astronaut.rotation.y = Math.PI * 0.18;
+    S.add(B.astronaut);
+
+    const shadowTex = (function () {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const g2 = c.getContext('2d');
+      const grd = g2.createRadialGradient(64, 64, 0, 64, 64, 64);
+      grd.addColorStop(0, 'rgba(0,0,0,0.55)');
+      grd.addColorStop(1, 'rgba(0,0,0,0)');
+      g2.fillStyle = grd; g2.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    })();
+    const contact = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.75 }));
+    contact.rotation.x = -Math.PI / 2;
+    contact.position.set(0, terrainHeight(0, 0) + 0.06, 0);
+    S.add(contact);
+
+    // غبار كوني متحرك
+    const dGeo = new THREE.BufferGeometry();
+    const DN = 600, dp = new Float32Array(DN * 3);
+    for (let i = 0; i < DN; i++) {
+      dp[i * 3] = (Math.random() - 0.5) * 70;
+      dp[i * 3 + 1] = Math.random() * 18;
+      dp[i * 3 + 2] = (Math.random() - 0.5) * 70;
+    }
+    dGeo.setAttribute('position', new THREE.BufferAttribute(dp, 3));
+    B.dust = new THREE.Points(dGeo, new THREE.PointsMaterial({ color: 0xffc9a0, size: 0.13, transparent: true, opacity: 0.6, depthWrite: false }));
+    S.add(B.dust);
+
+    // مسار الكاميرا
+    B.posCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(11, 3.2, 15),
+      new THREE.Vector3(6.0, 2.2, 9.0),
+      new THREE.Vector3(2.8, 2.1, 6.2),
+      new THREE.Vector3(-4.5, 3.4, 7.5),
+      new THREE.Vector3(-10.5, 9.0, 13.5),
+      new THREE.Vector3(-3.0, 13.5, 22.0),
+      new THREE.Vector3(8.0, 9.5, 18.0)
+    ], true, 'catmullrom', 0.4);
+    B.tgtCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 2.0, 0),
+      new THREE.Vector3(0, 1.9, 0),
+      new THREE.Vector3(0, 1.85, 0),
+      new THREE.Vector3(-1.5, 2.6, -3.0),
+      new THREE.Vector3(-3.0, 7.5, -22.0),
+      new THREE.Vector3(0, 2.2, -10.0),
+      new THREE.Vector3(0, 1.9, 0)
+    ], true, 'catmullrom', 0.4);
+  }
+
+  function updateFilm(dt) {
+    B.time += dt;
+    const t = (B.time % B.DUR) / B.DUR;
+    const p = B.posCurve.getPointAt(t);
+    const q = B.tgtCurve.getPointAt(t);
+    const sway = Math.sin(B.time * 0.7) * 0.06;
+    B.camera.position.set(p.x + sway, p.y + Math.cos(B.time * 0.5) * 0.05, p.z);
+    B.camera.lookAt(q);
+    B.camera.rotation.z += Math.sin(B.time * 0.4) * 0.004;
+
+    if (B.astronaut) {
+      poseFigure(B.astronaut, B.time * 1.5, 0.5);
+      B.astronaut.position.y = terrainHeight(0, 0) + Math.abs(Math.sin(B.time * 1.5)) * 0.03;
+    }
+    if (B.dust) { B.dust.rotation.y = B.time * 0.02; B.dust.position.y = Math.sin(B.time * 0.3) * 0.4; }
+
+    // بطاقات النص
+    const cardOn = (card, from, to) => { card.style.opacity = (B.time % B.DUR) > from && (B.time % B.DUR) < to ? '1' : '0'; };
+    cardOn(el.card1, 2, 9);
+    cardOn(el.card2, 12, 20);
+    cardOn(el.card3, 24, 32);
+  }
+
+  /* ============================================================
+     التنقّل بين الأوضاع
+     ============================================================ */
+  function startGame() {
+    resetGame();
+    G.state = 'play'; G.active = 'A';
+    el.menu.style.display = 'none';
+    el.over.style.display = 'none';
+    el.filmCards.style.display = 'none';
+    el.exitFilm.style.display = 'none';
+    el.hud.style.display = 'flex';
+    showTouch(true);
+  }
+
+  function goHome() {
+    G.state = 'menu'; G.active = 'A';
+    clearWorld();
+    el.menu.style.display = 'flex';
+    el.over.style.display = 'none';
+    el.hud.style.display = 'none';
+    el.filmCards.style.display = 'none';
+    el.exitFilm.style.display = 'none';
+    showTouch(false);
+  }
+
+  function startFilm() {
+    G.active = 'B'; G.state = 'film'; B.time = 0;
+    el.menu.style.display = 'none';
+    el.over.style.display = 'none';
+    el.hud.style.display = 'none';
+    el.filmCards.style.display = 'block';
+    el.exitFilm.style.display = 'block';
+    showTouch(false);
+  }
+
+  /* ---------- لمس ---------- */
+  let touchUI = null;
+  function showTouch(on) {
+    if (!touchUI) return;
+    touchUI.style.display = on ? 'flex' : 'none';
+  }
+  function buildTouch() {
+    const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    if (!isTouch) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'touch';
+    const mk = (label, fn) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.addEventListener('touchstart', (e) => { e.preventDefault(); fn(); }, { passive: false });
+      b.addEventListener('mousedown', (e) => { e.preventDefault(); fn(); });
+      wrap.appendChild(b);
+      return b;
+    };
+    mk('◀', () => moveLane(-1));
+    mk('▲', () => jump());
+    mk('▶', () => moveLane(1));
+    document.body.appendChild(wrap);
+    touchUI = wrap;
+    showTouch(false);
+
+    let sx = 0, sy = 0, st = 0;
+    canvas.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches[0]; sx = t.clientX; sy = t.clientY; st = Date.now();
+    }, { passive: true });
+    canvas.addEventListener('touchend', (e) => {
+      const t = e.changedTouches[0];
+      const dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Date.now() - st > 700) return;
+      if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1);
+      else if (dy < -34) jump();
+    }, { passive: true });
+  }
+
+  /* ---------- لوحة المفاتيح ---------- */
+  window.addEventListener('keydown', function (e) {
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') { e.preventDefault(); moveLane(-1); }
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') { e.preventDefault(); moveLane(1); }
+    else if (k === 'ArrowUp' || k === 'w' || k === 'W' || k === ' ') { e.preventDefault(); jump(); }
+    else if (k === 'Escape') { if (G.state === 'film') goHome(); }
+  }, { passive: false });
+
+  document.getElementById('btnPlay').addEventListener('click', startGame);
+  document.getElementById('btnFilm').addEventListener('click', startFilm);
+  document.getElementById('btnAgain').addEventListener('click', startGame);
+  document.getElementById('btnHome').addEventListener('click', goHome);
+  el.exitFilm.addEventListener('click', goHome);
+
+  /* ---------- الحلقة الرئيسية ---------- */
+  let last = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (G.active === 'A') {
+      if (G.state === 'play') updateGame(dt);
+      else if (G.state === 'menu') updateIdle(dt);
+      renderer.render(A.scene, A.camera);
+    } else {
+      updateFilm(dt);
+      renderer.render(B.scene, B.camera);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  window.addEventListener('resize', function () {
+    const w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    A.camera.aspect = w / h; A.camera.updateProjectionMatrix();
+    B.camera.aspect = w / h; B.camera.updateProjectionMatrix();
+  });
+
+  buildStadium();
+  buildAlien();
+  buildTouch();
+  A.camera.position.set(0, 3.2, 7);
+  A.camera.lookAt(0, 1.6, -6);
+  requestAnimationFrame(tick);
+
+  // أدوات فحص سريعة (للاختبار فقط)
+  window.__game = {
+    G: G, startGame: startGame, startFilm: startFilm, goHome: goHome, jump: jump, moveLane: moveLane,
+    step: function (n, dt) { for (var i = 0; i < (n || 1); i++) { if (G.state === 'play') updateGame(dt || 1 / 60); } },
+    draw: function () { renderer.render(A.scene, A.camera); },
+    drawFilm: function (t) { if (t !== undefined) B.time = t; updateFilm(0.0001); renderer.render(B.scene, B.camera); }
+  };
+})();
+
+</script>
+</body>
+</html>
